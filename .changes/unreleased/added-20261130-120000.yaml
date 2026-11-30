@@ -1,6 +1,6 @@
 kind: Added
 body: |-
-  GPU compute fraction annotations (`nvidia.com/container.<c>.gpu-compute.min-guaranteed`, `.fixed`, `.applied`), their parsing as a fixed-point share and their validation, and the `gpu-fractioning.nvidia.com/ComputeReady` node condition type
+  GPU compute fraction annotations (`gpu-compute.min-guaranteed`, `.fixed`) with parsing and validation
 custom:
   Author: "SiorMeir"
   Issue: "43"
