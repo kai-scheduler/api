@@ -43,12 +43,17 @@ type PodGPUFractionRequest struct {
 	NumDevices int64
 
 	FractionType FractionType
+	// Compute is the requested share of each device's compute.
+	// Nil for a memory-only fraction, which is best-effort for compute.
+	Compute *GPUComputeShare
 }
 
 type NvFractionsContainerRequest struct {
 	Request     *resource.Quantity
 	Limit       *resource.Quantity
 	ComputeMode *schedulingv1alpha2.GPUComputeSharingMode
+	// Compute is the container's compute share. When both policies are set, fixed wins.
+	Compute *GPUComputeShare
 }
 
 var (
@@ -142,16 +147,20 @@ func ParsePodGPUFractionRequest(pod *v1.Pod) (*PodGPUFractionRequest, error) {
 		return nil, err
 	}
 
-	nvFractions, err := getNvFractionData(pod)
+	nvFractionsData, err := ExtractNvFractionsData(pod)
 	if err != nil {
 		return nil, err
 	}
-	if nvFractions != nil {
+	// The compute share sits on top of whichever annotation carries the memory fraction.
+	compute := getGPUComputeShare(nvFractionsData)
+
+	if nvFractions := getNvFractionData(nvFractionsData); nvFractions != nil {
 		return &PodGPUFractionRequest{
 			Memory:       nvFractions.Request,
 			Limit:        nvFractions.Limit,
 			NumDevices:   numDevices,
 			FractionType: FractionTypeNvFractions,
+			Compute:      compute,
 		}, nil
 	}
 
@@ -163,6 +172,7 @@ func ParsePodGPUFractionRequest(pod *v1.Pod) (*PodGPUFractionRequest, error) {
 			Portion:      portion,
 			NumDevices:   numDevices,
 			FractionType: FractionTypePortion,
+			Compute:      compute,
 		}, nil
 	}
 
@@ -174,6 +184,7 @@ func ParsePodGPUFractionRequest(pod *v1.Pod) (*PodGPUFractionRequest, error) {
 			Memory:       memory,
 			NumDevices:   numDevices,
 			FractionType: FractionTypeMemory,
+			Compute:      compute,
 		}, nil
 	}
 

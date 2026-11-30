@@ -4,6 +4,7 @@
 package resources
 
 import (
+	"reflect"
 	"testing"
 
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -118,6 +119,89 @@ func TestExtractNvFractionsData(t *testing.T) {
 			},
 		},
 		{
+			name: "extracts a min-guaranteed compute share",
+			annotations: map[string]string{
+				CalcGpuFractionAnnotationForContainer("main"): "1Gi",
+				minGuaranteedKey("main"):                      "0.2",
+			},
+			want: map[string]NvFractionsContainerRequest{
+				"main": {
+					Request: quantityPtr("1Gi"),
+					Compute: &GPUComputeShare{Policy: GPUComputePolicyMinGuaranteed, MilliShare: 200},
+				},
+			},
+		},
+		{
+			name: "extracts a fixed compute share with its mode",
+			annotations: map[string]string{
+				CalcGpuFractionAnnotationForContainer("main"):           "1Gi",
+				CalcGpuComputeSharingModeAnnotationForContainer("main"): "sm-sharing",
+				fixedKey("main"): "0.3",
+			},
+			want: map[string]NvFractionsContainerRequest{
+				"main": {
+					Request:     quantityPtr("1Gi"),
+					ComputeMode: ptr.To(schedulingv1alpha2.GPUComputeSharingModeSMSharing),
+					Compute:     &GPUComputeShare{Policy: GPUComputePolicyFixed, MilliShare: 300},
+				},
+			},
+		},
+		{
+			name: "extracts a compute share on a container with no memory request",
+			annotations: map[string]string{
+				minGuaranteedKey("main"): "0.2",
+			},
+			want: map[string]NvFractionsContainerRequest{
+				"main": {Compute: &GPUComputeShare{Policy: GPUComputePolicyMinGuaranteed, MilliShare: 200}},
+			},
+		},
+		{
+			name: "extracts compute shares on two containers",
+			annotations: map[string]string{
+				minGuaranteedKey("main"):  "0.2",
+				minGuaranteedKey("other"): "0.4",
+			},
+			want: map[string]NvFractionsContainerRequest{
+				"main":  {Compute: &GPUComputeShare{Policy: GPUComputePolicyMinGuaranteed, MilliShare: 200}},
+				"other": {Compute: &GPUComputeShare{Policy: GPUComputePolicyMinGuaranteed, MilliShare: 400}},
+			},
+		},
+		{
+			name: "skips the applied annotation",
+			annotations: map[string]string{
+				CalcGpuFractionAnnotationForContainer("main"): "1Gi",
+				appliedKey("main"): "0.375",
+			},
+			want: map[string]NvFractionsContainerRequest{
+				"main": {Request: quantityPtr("1Gi")},
+			},
+		},
+		{
+			name: "never parses the applied annotation value",
+			annotations: map[string]string{
+				CalcGpuFractionAnnotationForContainer("main"): "1Gi",
+				appliedKey("main"): "abc",
+			},
+			want: map[string]NvFractionsContainerRequest{
+				"main": {Request: quantityPtr("1Gi")},
+			},
+		},
+		{
+			name: "rejects an invalid compute share",
+			annotations: map[string]string{
+				minGuaranteedKey("main"): "1.5",
+			},
+			wantErrContaining: "gpu-compute.min-guaranteed must be a decimal in (0, 1)",
+		},
+		{
+			name: "rejects an invalid min-guaranteed even when fixed wins",
+			annotations: map[string]string{
+				fixedKey("main"):         "0.3",
+				minGuaranteedKey("main"): "abc",
+			},
+			wantErrContaining: "gpu-compute.min-guaranteed must be a decimal in (0, 1)",
+		},
+		{
 			name: "rejects invalid annotation key",
 			annotations: map[string]string{
 				constants.NvFractionsAnnotationPrefix + "main.unknown": "1Gi",
@@ -185,6 +269,39 @@ func TestParseNvFractionsAnnotationKey(t *testing.T) {
 			wantType:          nvFractionsComputeModeAnnotation,
 		},
 		{
+			name:              "min-guaranteed compute annotation",
+			annotationKey:     minGuaranteedKey("main"),
+			wantContainerName: "main",
+			wantType:          nvFractionsComputeMinGuaranteedAnnotation,
+		},
+		{
+			name:              "fixed compute annotation",
+			annotationKey:     fixedKey("main"),
+			wantContainerName: "main",
+			wantType:          nvFractionsComputeFixedAnnotation,
+		},
+		{
+			name:              "applied compute annotation",
+			annotationKey:     appliedKey("main"),
+			wantContainerName: "main",
+			wantType:          nvFractionsComputeAppliedAnnotation,
+		},
+		{
+			name:              "compute annotation with an empty container name",
+			annotationKey:     fixedKey(""),
+			wantErrContaining: "invalid NvFractions annotation key",
+		},
+		{
+			name:              "max-allowed from an earlier design draft is not a key",
+			annotationKey:     constants.NvFractionsAnnotationPrefix + "main.gpu-compute.max-allowed",
+			wantErrContaining: "invalid NvFractions annotation key",
+		},
+		{
+			name:              "unknown gpu-compute suffix",
+			annotationKey:     constants.NvFractionsAnnotationPrefix + "main.gpu-compute.limit",
+			wantErrContaining: "invalid NvFractions annotation key",
+		},
+		{
 			name:              "invalid annotation",
 			annotationKey:     constants.NvFractionsAnnotationPrefix + "main",
 			wantErrContaining: "invalid NvFractions annotation key",
@@ -222,6 +339,9 @@ func assertNvFractionsData(
 		}
 		assertQuantityString(t, gotData.Request, quantityString(wantData.Request))
 		assertQuantityString(t, gotData.Limit, quantityString(wantData.Limit))
+		if !reflect.DeepEqual(gotData.Compute, wantData.Compute) {
+			t.Fatalf("Compute = %+v, want %+v", gotData.Compute, wantData.Compute)
+		}
 		if gotData.ComputeMode == nil && wantData.ComputeMode == nil {
 			continue
 		}
