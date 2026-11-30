@@ -5,6 +5,14 @@ All notable changes to api will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.4.0-rc1] - 2026-11-30
+
+### Added
+- Independent consolidation minimum-runtime settings for queues and scheduling shards [#37](https://github.com/kai-scheduler/api/issues/37) [enoodle](https://github.com/enoodle)
+
+### Changed
+- PodGroup webhook logs validate update at verbosity 4 instead of the default level [#24](https://github.com/kai-scheduler/api/issues/24) [sam-huang1223](https://github.com/sam-huang1223)
+
 ## [v0.3.0] - 2026-11-25
 
 ### Fixed
