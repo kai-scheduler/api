@@ -170,7 +170,7 @@ func TestExtractNvFractionsData(t *testing.T) {
 			name: "skips the applied annotation",
 			annotations: map[string]string{
 				CalcGpuFractionAnnotationForContainer("main"): "1Gi",
-				appliedKey("main"): "0.375",
+				computeAppliedKey("main"):                     "0.375",
 			},
 			want: map[string]NvFractionsContainerRequest{
 				"main": {Request: quantityPtr("1Gi")},
@@ -180,7 +180,7 @@ func TestExtractNvFractionsData(t *testing.T) {
 			name: "never parses the applied annotation value",
 			annotations: map[string]string{
 				CalcGpuFractionAnnotationForContainer("main"): "1Gi",
-				appliedKey("main"): "abc",
+				computeAppliedKey("main"):                     "abc",
 			},
 			want: map[string]NvFractionsContainerRequest{
 				"main": {Request: quantityPtr("1Gi")},
@@ -282,7 +282,7 @@ func TestParseNvFractionsAnnotationKey(t *testing.T) {
 		},
 		{
 			name:              "applied compute annotation",
-			annotationKey:     appliedKey("main"),
+			annotationKey:     computeAppliedKey("main"),
 			wantContainerName: "main",
 			wantType:          nvFractionsComputeAppliedAnnotation,
 		},

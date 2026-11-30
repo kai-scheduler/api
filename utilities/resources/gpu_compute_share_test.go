@@ -22,7 +22,7 @@ func fixedKey(containerName string) string {
 	return constants.NvFractionsAnnotationPrefix + containerName + constants.GpuComputeFixedSuffix
 }
 
-func appliedKey(containerName string) string {
+func computeAppliedKey(containerName string) string {
 	return constants.NvFractionsAnnotationPrefix + containerName + constants.GpuComputeAppliedSuffix
 }
 
@@ -148,7 +148,7 @@ func TestParsePodGPUFractionRequest_ComputeShare(t *testing.T) {
 			name: "the applied annotation is not a compute share",
 			annotations: map[string]string{
 				CalcGpuFractionAnnotationForContainer("main"): "1Gi",
-				appliedKey("main"): "0.25",
+				computeAppliedKey("main"):                     "0.25",
 			},
 			wantFractionType: FractionTypeNvFractions,
 			wantNumDevices:   1,
@@ -269,8 +269,8 @@ func TestValidateGPUFractionRequest_ComputeShare(t *testing.T) {
 			annotations: map[string]string{
 				CalcGpuFractionAnnotationForContainer("main"):           "1Gi",
 				CalcGpuComputeSharingModeAnnotationForContainer("main"): "sm-sharing",
-				fixedKey("main"):   "0.3",
-				appliedKey("main"): "0.375",
+				fixedKey("main"):          "0.3",
+				computeAppliedKey("main"): "0.375",
 			},
 			containers: containers("main"),
 		},
