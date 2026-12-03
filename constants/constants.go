@@ -88,12 +88,22 @@ const (
 	NvFractionsMemoryLimitSuffix    = ".gpu-memory.limit"
 	NvFractionsVisibleDevicesSuffix = ".gpus.devices"
 	GpuComputeSharingModeSuffix     = ".gpu-compute.mode"
+	// GpuComputeMinGuaranteedSuffix requests a compute share the container always gets and may burst above.
+	GpuComputeMinGuaranteedSuffix = ".gpu-compute.min-guaranteed"
+	// GpuComputeFixedSuffix requests an exact compute share that never bursts (sm-sharing only).
+	GpuComputeFixedSuffix = ".gpu-compute.fixed"
+	// GpuComputeAppliedSuffix is written by gpu-fractioning with the share it enforced after rounding.
+	// It is not a request.
+	GpuComputeAppliedSuffix = ".gpu-compute.applied"
 
 	KaiFractionContainerAnnotationPrefix = "kai.scheduler/container."
 	GpuMemoryPortionLimitSuffix          = ".gpu-memory.portion.limit"
 
 	// gpu-fractioning statuses
 	NvFractionNodeReadyConditionType = "gpu-fractioning.nvidia.com/Ready"
+	// NvFractionNodeComputeReadyConditionType is true on nodes that support GPU compute fractions.
+	// Working name, to be agreed in gpu-fractioning#163.
+	NvFractionNodeComputeReadyConditionType = "gpu-fractioning.nvidia.com/ComputeReady"
 )
 
 // QueueValidatedVersions returns the list of queue versions that we validate with a webhook. This will be used by the

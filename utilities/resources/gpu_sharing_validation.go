@@ -31,6 +31,10 @@ func ValidateGPUFractionRequest(pod *v1.Pod) error {
 	if err != nil {
 		return err
 	}
+	// Before the req == nil return: a compute share with no memory fraction must be rejected.
+	if err := validateGPUComputeShare(pod, req); err != nil {
+		return err
+	}
 	if req == nil {
 		if _, hasCount := pod.Annotations[constants.GpuFractionsNumDevices]; hasCount {
 			return fmt.Errorf("cannot request multiple fractional devices without specifying fraction details (portion or memory)")
