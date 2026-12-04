@@ -17,6 +17,16 @@ func TestSchedulingShardDefaultsGoMemLimitRatio(t *testing.T) {
 	assert.Equal(t, 0.9, *shard.GoMemLimitRatio)
 }
 
+func TestSchedulingShardDefaultsNodeAffinity(t *testing.T) {
+	shard := &SchedulingShardSpec{}
+	shard.SetDefaultsWhereNeeded()
+
+	plugin, found := shard.Plugins["nodeaffinity"]
+	assert.True(t, found, "nodeaffinity should be a default plugin")
+	assert.True(t, *plugin.Enabled)
+	assert.Equal(t, 1350, *plugin.Priority)
+}
+
 func TestSchedulingShardConsolidationMinRuntime(t *testing.T) {
 	shard := &SchedulingShardSpec{MinRuntime: &MinRuntime{
 		PreemptMinRuntime:       ptr.To("1m"),
