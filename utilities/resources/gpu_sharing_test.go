@@ -248,21 +248,55 @@ func TestFractionDeviceHelpers(t *testing.T) {
 }
 
 func TestGetGpuGroups(t *testing.T) {
-	pod := &v1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Labels: map[string]string{
+	tests := []struct {
+		name   string
+		labels map[string]string
+		want   []string
+	}{
+		{name: "nil labels"},
+		{name: "empty labels", labels: map[string]string{}},
+		{name: "unrelated labels", labels: map[string]string{"app": "test"}},
+		{
+			name:   "single GPU group",
+			labels: map[string]string{constants.GPUGroup: "group-a"},
+			want:   []string{"group-a"},
+		},
+		{
+			name: "multiple GPU groups without single GPU label",
+			labels: func() map[string]string {
+				labels := map[string]string{"app": "test"}
+				for _, group := range []string{"group-a", "group-b"} {
+					key, value := GetMultiFractionGpuGroupLabel(group)
+					labels[key] = value
+				}
+				return labels
+			}(),
+			want: []string{"group-a", "group-b"},
+		},
+		{
+			name: "single and multiple GPU labels",
+			labels: map[string]string{
 				constants.GPUGroup: "group-a",
 				constants.MultiGpuGroupLabelPrefix + "group-b": "group-b",
 			},
+			want: []string{"group-a", "group-b"},
 		},
 	}
-
-	gpuGroups := GetGpuGroups(pod)
-	if len(gpuGroups) != 2 {
-		t.Fatalf("GetGpuGroups() = %v, want two groups", gpuGroups)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pod := &v1.Pod{ObjectMeta: metav1.ObjectMeta{Labels: tt.labels}}
+			got := GetGpuGroups(pod)
+			if len(got) != len(tt.want) {
+				t.Fatalf("GetGpuGroups() = %v, want %v", got, tt.want)
+			}
+			for _, group := range tt.want {
+				assertStringInSlice(t, got, group)
+			}
+			if tt.want == nil && got != nil {
+				t.Fatalf("GetGpuGroups() = %v, want nil", got)
+			}
+		})
 	}
-	assertStringInSlice(t, gpuGroups, "group-a")
-	assertStringInSlice(t, gpuGroups, "group-b")
 
 	labelKey, labelValue := GetMultiFractionGpuGroupLabel("group-c")
 	if labelKey != constants.MultiGpuGroupLabelPrefix+"group-c" || labelValue != "group-c" {
