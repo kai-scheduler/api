@@ -20,12 +20,8 @@ import (
 type GPUComputeQoS string
 
 const (
-	// GPUComputeQoSGuaranteed is request == limit: the container gets exactly its compute and never bursts.
 	GPUComputeQoSGuaranteed GPUComputeQoS = "Guaranteed"
-	// GPUComputeQoSBurstable is a request alone or request < limit: a floor, with room to burst into idle compute.
-	GPUComputeQoSBurstable GPUComputeQoS = "Burstable"
-	// GPUComputeQoSBestEffort is a memory-only container: no compute guarantee, it runs on what the guarantees
-	// leave.
+	GPUComputeQoSBurstable  GPUComputeQoS = "Burstable"
 	GPUComputeQoSBestEffort GPUComputeQoS = "BestEffort"
 )
 
@@ -33,36 +29,23 @@ const (
 // power of ten: a share is read with as many decimals as the scale has zeros.
 const GPUComputeShareScale int64 = 1000
 
-// gpuComputeShareDecimals is log10(GPUComputeShareScale), the most decimals a time-slicing share may have.
 var gpuComputeShareDecimals = len(strconv.FormatInt(GPUComputeShareScale, 10)) - 1
 
-// GPUCompute is the compute a container requested on top of its GPU memory fraction. It is modelled on Kubernetes
-// request and limit.
-//
-// Mode is carried, resolved, because it is the unit of Request and Limit: the same number means chunks under
-// sm-sharing and thousandths of a GPU under time-slicing. A consumer such as the scheduler's compute ledger needs it
-// to know which of the two it is adding up, and cannot look it up elsewhere: the pod's mode annotation is
-// optional and defaults to time-slicing.
-//
-// QoS is not stored: it follows from Request and Limit, so a stored class could only disagree with them. A
-// container with no compute keys at all has a nil *GPUCompute, which QoS reports as BestEffort. Call QoS on the
-// pointer without checking for nil first.
+// GPUCompute is the compute a container requested on top of its GPU memory fraction. A container with no compute keys
+// has a nil *GPUCompute.
 type GPUCompute struct {
-	// Mode is the compute sharing mode of the container: time-slicing unless gpu-compute.mode says otherwise.
+	// Mode is the unit of Request and Limit: chunks under sm-sharing, 1/GPUComputeShareScale of a GPU under
+	// time-slicing. It defaults to time-slicing.
 	Mode schedulingv1alpha2.GPUComputeSharingMode
-	// Request is the compute the container is always entitled to, never zero. Under sm-sharing it is a whole number
-	// of chunks. Under time-slicing it is a share of the GPU in units of 1/GPUComputeShareScale, so 0.29 is 290.
-	// Only the request is accounted.
+	// Request is never zero. Under time-slicing 0.29 is 290.
 	Request int64
-	// Limit is the most compute the container may use, in chunks. Nil means no upper bound. sm-sharing only: there
-	// is no cap under time-slicing, where it is always nil.
+	// Limit is nil when there is no upper bound; it is always nil under time-slicing.
 	Limit *int64
-	// Shareable lets the container's partition lend its idle SMs. It defaults to true, and is always true under
-	// time-slicing, where the setting has no meaning.
+	// Shareable defaults to true and is always true under time-slicing.
 	Shareable bool
 }
 
-// QoS derives the compute QoS class. It is safe to call on a nil receiver.
+// QoS derives the compute QoS class from Request and Limit. It is safe to call on a nil receiver, which is BestEffort.
 func (c *GPUCompute) QoS() GPUComputeQoS {
 	switch {
 	case c == nil:
@@ -74,8 +57,7 @@ func (c *GPUCompute) QoS() GPUComputeQoS {
 	}
 }
 
-// rawGPUCompute holds a container's compute annotation values until its compute mode is known. The mode decides how
-// the values are read, and annotations arrive in map order, so they cannot be parsed one by one.
+// rawGPUCompute holds annotation values until the container's mode is known, since the mode decides how they are read.
 type rawGPUCompute struct {
 	request, limit, shareable *string
 }
@@ -84,9 +66,7 @@ func gpuComputeAnnotationKey(containerName, suffix string) string {
 	return constants.NvFractionsAnnotationPrefix + containerName + suffix
 }
 
-// newGPUCompute reads a container's compute annotations according to its mode (time-slicing when nil) and applies
-// the rules that need only the container's own keys. Rules that need the rest of the pod are in
-// validateGPUCompute.
+// newGPUCompute reads a container's compute annotations according to its mode (time-slicing when nil).
 func newGPUCompute(
 	containerName string, computeMode *schedulingv1alpha2.GPUComputeSharingMode, raw rawGPUCompute,
 ) (*GPUCompute, error) {
@@ -112,7 +92,6 @@ func newGPUCompute(
 	compute := &GPUCompute{Mode: mode, Shareable: true}
 	var err error
 	if mode != schedulingv1alpha2.GPUComputeSharingModeSMSharing {
-		// shareable has no meaning under time-slicing: it is ignored, whatever it says.
 		compute.Request, err = parseGPUComputeShare(requestKey, *raw.request)
 		return compute, err
 	}
@@ -146,8 +125,7 @@ func newGPUCompute(
 	return compute, nil
 }
 
-// parseGPUComputeShare parses a time-slicing share in (0, 1) with at most 3 decimal places into fixed-point units.
-// It never goes through a float, so "0.29" is exactly 290.
+// parseGPUComputeShare parses a time-slicing share in (0, 1) into fixed-point units without going through a float.
 func parseGPUComputeShare(annotationKey, value string) (int64, error) {
 	digits, found := strings.CutPrefix(value, "0.")
 	if found && len(digits) > 0 && len(digits) <= gpuComputeShareDecimals &&
@@ -172,10 +150,9 @@ func parseGPUComputeChunks(annotationKey, value string) (int64, error) {
 	return 0, fmt.Errorf("%s must be a positive integer number of chunks under sm-sharing, got %q", annotationKey, value)
 }
 
-// getGPUCompute returns the pod's compute, or nil if it has none. Only for the legacy memory forms, where no
-// annotation names the memory container: with an NvFractions memory request, use that container's own Compute.
+// getGPUCompute returns the pod's compute for the legacy memory forms, where no annotation names the memory container.
+// validateGPUCompute rejects compute on more than one container, so the first one found is the only one.
 func getGPUCompute(nvFractionsData map[string]NvFractionsContainerRequest) *GPUCompute {
-	// ponytail: first compute found, in map order; validateGPUCompute rejects compute on more than one container.
 	for _, containerData := range nvFractionsData {
 		if containerData.Compute != nil {
 			return containerData.Compute
@@ -184,8 +161,7 @@ func getGPUCompute(nvFractionsData map[string]NvFractionsContainerRequest) *GPUC
 	return nil
 }
 
-// validateGPUCompute rejects compute that can never be honoured and needs the rest of the pod to tell. The
-// container's own keys are checked earlier, when the annotations are parsed.
+// validateGPUCompute rejects compute that can never be honoured given the rest of the pod.
 func validateGPUCompute(pod *v1.Pod, req *PodGPUFractionRequest) error {
 	nvFractionsData, err := ExtractNvFractionsData(pod)
 	if err != nil {
@@ -201,23 +177,19 @@ func validateGPUCompute(pod *v1.Pod, req *PodGPUFractionRequest) error {
 			return fmt.Errorf("%s requires a GPU memory fraction (gpu-fraction, gpu-memory or .gpu-memory.request)",
 				requestKey)
 		}
-		// ponytail: the nvidia.com/container.<c> keys select the fraction container, so resolving it already
-		// rejects a compute key on another container, on a missing one, or one contradicting
-		// gpu-fraction-container-name.
+		// Resolving the fraction container also rejects compute on another or a missing container.
 		if _, err := GetFractionContainerRef(pod); err != nil {
 			return err
 		}
 		shareableKey := gpuComputeAnnotationKey(containerName, constants.GpuComputeShareableSuffix)
 		if _, set := pod.Annotations[shareableKey]; set &&
 			containerData.Compute.Mode == schedulingv1alpha2.GPUComputeSharingModeTimeSlicing {
-			// Not an error: the design says shareable is ignored under time-slicing.
 			logShareableIgnored(log.Log.WithName("gpu-compute"), shareableKey)
 		}
 	}
 	return nil
 }
 
-// logShareableIgnored is a hint for debugging a workload, so it is verbose. It runs on every admission.
 func logShareableIgnored(logger logr.Logger, annotationKey string) {
 	logger.V(4).Info("Ignoring gpu-compute.shareable: it has no meaning under time-slicing", "annotation", annotationKey)
 }

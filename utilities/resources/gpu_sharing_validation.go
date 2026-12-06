@@ -27,7 +27,6 @@ func ValidateGPUFractionRequest(pod *v1.Pod) error {
 		return err
 	}
 
-	// ParsePodGPUFractionRequest skips unknown suffixes, so admission rejects them here.
 	if _, err := ExtractNvFractionsData(pod); err != nil {
 		return err
 	}
@@ -35,7 +34,6 @@ func ValidateGPUFractionRequest(pod *v1.Pod) error {
 	if err != nil {
 		return err
 	}
-	// Before the req == nil return: compute with no memory fraction must be rejected.
 	if err := validateGPUCompute(pod, req); err != nil {
 		return err
 	}

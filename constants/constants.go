@@ -88,24 +88,16 @@ const (
 	NvFractionsMemoryLimitSuffix    = ".gpu-memory.limit"
 	NvFractionsVisibleDevicesSuffix = ".gpus.devices"
 	GpuComputeSharingModeSuffix     = ".gpu-compute.mode"
-	// GpuComputeRequestSuffix is the compute the container is always entitled to: a whole number of chunks under
-	// sm-sharing, a share in (0, 1) under time-slicing.
-	GpuComputeRequestSuffix = ".gpu-compute.request"
-	// GpuComputeLimitSuffix is the most compute the container may use, in chunks. sm-sharing only.
-	GpuComputeLimitSuffix = ".gpu-compute.limit"
-	// GpuComputeShareableSuffix lets the container's partition lend its idle SMs. sm-sharing only, default true.
-	GpuComputeShareableSuffix = ".gpu-compute.shareable"
-	// GpuComputeAppliedSuffix is written by gpu-fractioning with the share it enforced after rounding
-	// (time-slicing only). It is not a request.
-	GpuComputeAppliedSuffix = ".gpu-compute.applied"
+	GpuComputeRequestSuffix         = ".gpu-compute.request"
+	GpuComputeLimitSuffix           = ".gpu-compute.limit"
+	GpuComputeShareableSuffix       = ".gpu-compute.shareable"
+	GpuComputeAppliedSuffix         = ".gpu-compute.applied"
 
 	KaiFractionContainerAnnotationPrefix = "kai.scheduler/container."
 	GpuMemoryPortionLimitSuffix          = ".gpu-memory.portion.limit"
 
 	// gpu-fractioning statuses
-	NvFractionNodeReadyConditionType = "gpu-fractioning.nvidia.com/Ready"
-	// NvFractionNodeComputeReadyConditionType is true on nodes that support GPU compute fractions.
-	// Working name, to be agreed in gpu-fractioning#163.
+	NvFractionNodeReadyConditionType        = "gpu-fractioning.nvidia.com/Ready"
 	NvFractionNodeComputeReadyConditionType = "gpu-fractioning.nvidia.com/ComputeReady"
 )
 

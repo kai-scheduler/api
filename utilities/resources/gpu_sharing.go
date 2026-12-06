@@ -43,8 +43,7 @@ type PodGPUFractionRequest struct {
 	NumDevices int64
 
 	FractionType FractionType
-	// Compute is the compute requested on each device, on top of the memory fraction.
-	// Nil for a memory-only fraction, which is BestEffort for compute.
+	// Compute is nil for a memory-only fraction.
 	Compute *GPUCompute
 }
 
@@ -52,8 +51,7 @@ type NvFractionsContainerRequest struct {
 	Request     *resource.Quantity
 	Limit       *resource.Quantity
 	ComputeMode *schedulingv1alpha2.GPUComputeSharingMode
-	// Compute is the container's compute request. Nil when it has no compute keys.
-	Compute *GPUCompute
+	Compute     *GPUCompute
 }
 
 var (
@@ -147,15 +145,12 @@ func ParsePodGPUFractionRequest(pod *v1.Pod) (*PodGPUFractionRequest, error) {
 		return nil, err
 	}
 
-	// Unknown nvidia.com/container.<c> suffixes are skipped, not rejected: a scheduler older than a key must keep
-	// the pod's fraction. ValidateGPUFractionRequest rejects them at admission.
+	// Unknown suffixes are skipped so an older scheduler keeps the pod's fraction; admission rejects them.
 	nvFractionsData, err := extractNvFractionsData(pod, true)
 	if err != nil {
 		return nil, err
 	}
 
-	// The compute sits on top of the memory fraction, so it is the compute of the container that holds it. Taking
-	// "the first container with compute" instead could pair one container's memory with another's compute.
 	if nvFractions := getNvFractionData(nvFractionsData); nvFractions != nil {
 		return &PodGPUFractionRequest{
 			Memory:       nvFractions.Request,
@@ -166,7 +161,6 @@ func ParsePodGPUFractionRequest(pod *v1.Pod) (*PodGPUFractionRequest, error) {
 		}, nil
 	}
 
-	// The legacy forms name no container in the annotations, and validation allows compute on only one.
 	compute := getGPUCompute(nvFractionsData)
 
 	if portion, found, err := parseGpuFractionalPortion(pod); found || err != nil {
