@@ -21,8 +21,9 @@ const (
 	nvFractionsLimitAnnotation
 	nvFractionsDevicesAnnotation
 	nvFractionsComputeModeAnnotation
-	nvFractionsComputeMinGuaranteedAnnotation
-	nvFractionsComputeFixedAnnotation
+	nvFractionsComputeRequestAnnotation
+	nvFractionsComputeLimitAnnotation
+	nvFractionsComputeShareableAnnotation
 	nvFractionsComputeAppliedAnnotation
 )
 
@@ -35,8 +36,9 @@ var nvFractionsAnnotationSuffixes = []struct {
 	{constants.NvFractionsMemoryLimitSuffix, nvFractionsLimitAnnotation},
 	{constants.NvFractionsVisibleDevicesSuffix, nvFractionsDevicesAnnotation},
 	{constants.GpuComputeSharingModeSuffix, nvFractionsComputeModeAnnotation},
-	{constants.GpuComputeMinGuaranteedSuffix, nvFractionsComputeMinGuaranteedAnnotation},
-	{constants.GpuComputeFixedSuffix, nvFractionsComputeFixedAnnotation},
+	{constants.GpuComputeRequestSuffix, nvFractionsComputeRequestAnnotation},
+	{constants.GpuComputeLimitSuffix, nvFractionsComputeLimitAnnotation},
+	{constants.GpuComputeShareableSuffix, nvFractionsComputeShareableAnnotation},
 	{constants.GpuComputeAppliedSuffix, nvFractionsComputeAppliedAnnotation},
 }
 
@@ -52,16 +54,26 @@ func CalcGpuVisibleDevicesAnnotationForContainer(containerName string) string {
 	return constants.NvFractionsAnnotationPrefix + containerName + constants.NvFractionsVisibleDevicesSuffix
 }
 
+// ExtractNvFractionsData parses the pod's nvidia.com/container.<c>.* annotations and rejects any unknown suffix.
+// Validation uses it. Scheduling paths skip unknown suffixes instead (see ParsePodGPUFractionRequest).
 func ExtractNvFractionsData(pod *v1.Pod) (map[string]NvFractionsContainerRequest, error) {
+	return extractNvFractionsData(pod, false)
+}
+
+// extractNvFractionsData is ExtractNvFractionsData, optionally skipping unknown suffixes. A skipped key is one this
+// version does not know yet: skipping it keeps the pod's known fraction instead of dropping the whole request.
+func extractNvFractionsData(pod *v1.Pod, skipUnknownSuffixes bool) (map[string]NvFractionsContainerRequest, error) {
 	fractionsData := make(map[string]NvFractionsContainerRequest)
+	rawCompute := make(map[string]rawGPUCompute)
 	for annotationKey, annotationValue := range pod.Annotations {
 		if !strings.HasPrefix(annotationKey, constants.NvFractionsAnnotationPrefix) {
 			continue
 		}
-		if isNvFractionsDeviceListAnnotation(annotationKey) || isGpuComputeAppliedAnnotation(annotationKey) {
+		if skipUnknownSuffixes && !hasKnownNvFractionsSuffix(annotationKey) {
 			continue
 		}
 
+		// A key of a known suffix that is still malformed, such as an empty container name, is an error either way.
 		containerName, annotationType, err := parseNvFractionsAnnotationKey(annotationKey)
 		if err != nil {
 			return nil, err
@@ -78,6 +90,10 @@ func ExtractNvFractionsData(pod *v1.Pod) (map[string]NvFractionsContainerRequest
 			continue
 		}
 		switch annotationType {
+		case nvFractionsDevicesAnnotation, nvFractionsComputeAppliedAnnotation:
+			// Not part of the customer's request: the binder writes the device list after scheduling, and
+			// gpu-fractioning writes the applied share. Never read their values.
+			continue
 		case nvFractionsRequestAnnotation:
 			gpuMemory, err := parseNvFractionsAnnotationValue(annotationKey, annotationValue)
 			if err != nil {
@@ -90,22 +106,32 @@ func ExtractNvFractionsData(pod *v1.Pod) (map[string]NvFractionsContainerRequest
 				return nil, err
 			}
 			containerData.Limit = &gpuMemory
-		case nvFractionsComputeMinGuaranteedAnnotation, nvFractionsComputeFixedAnnotation:
-			share, err := parseGPUComputeShare(annotationKey, annotationValue)
-			if err != nil {
-				return nil, err
+		case nvFractionsComputeRequestAnnotation, nvFractionsComputeLimitAnnotation,
+			nvFractionsComputeShareableAnnotation:
+			// Read after the loop, once the container's compute mode is known.
+			raw := rawCompute[containerName]
+			switch annotationType {
+			case nvFractionsComputeRequestAnnotation:
+				raw.request = &annotationValue
+			case nvFractionsComputeLimitAnnotation:
+				raw.limit = &annotationValue
+			default:
+				raw.shareable = &annotationValue
 			}
-			policy := GPUComputePolicyMinGuaranteed
-			if annotationType == nvFractionsComputeFixedAnnotation {
-				policy = GPUComputePolicyFixed
-			}
-			// fixed wins over min-guaranteed, whatever order the map yields them in.
-			if containerData.Compute == nil || policy == GPUComputePolicyFixed {
-				containerData.Compute = &GPUComputeShare{Policy: policy, MilliShare: share}
-			}
+			rawCompute[containerName] = raw
 		}
 
 		defaultRequestFromLimit(&containerData)
+		fractionsData[containerName] = containerData
+	}
+
+	for containerName, raw := range rawCompute {
+		containerData := fractionsData[containerName]
+		compute, err := newGPUCompute(containerName, containerData.ComputeMode, raw)
+		if err != nil {
+			return nil, err
+		}
+		containerData.Compute = compute
 		fractionsData[containerName] = containerData
 	}
 	return fractionsData, nil
@@ -120,13 +146,14 @@ func getNvFractionData(nvFractionsData map[string]NvFractionsContainerRequest) *
 	return nil
 }
 
-// isNvFractionsDeviceListAnnotation reports whether annotationKey is the
-// device-list annotation. It shares the NvFractions prefix but, unlike
-// request/limit/compute-mode, isn't part of the customer's fractional GPU
-// request - it's written by the binder after scheduling - so it must be
-// skipped here rather than treated as an invalid key.
-func isNvFractionsDeviceListAnnotation(annotationKey string) bool {
-	return strings.HasSuffix(annotationKey, constants.NvFractionsVisibleDevicesSuffix)
+// hasKnownNvFractionsSuffix reports whether annotationKey ends in a suffix this version knows.
+func hasKnownNvFractionsSuffix(annotationKey string) bool {
+	for _, known := range nvFractionsAnnotationSuffixes {
+		if strings.HasSuffix(annotationKey, known.suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 func parseNvFractionsAnnotationKey(annotationKey string) (string, nvFractionsAnnotationType, error) {

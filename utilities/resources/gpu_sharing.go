@@ -43,17 +43,17 @@ type PodGPUFractionRequest struct {
 	NumDevices int64
 
 	FractionType FractionType
-	// Compute is the requested share of each device's compute.
-	// Nil for a memory-only fraction, which is best-effort for compute.
-	Compute *GPUComputeShare
+	// Compute is the compute requested on each device, on top of the memory fraction.
+	// Nil for a memory-only fraction, which is BestEffort for compute.
+	Compute *GPUCompute
 }
 
 type NvFractionsContainerRequest struct {
 	Request     *resource.Quantity
 	Limit       *resource.Quantity
 	ComputeMode *schedulingv1alpha2.GPUComputeSharingMode
-	// Compute is the container's compute share. When both policies are set, fixed wins.
-	Compute *GPUComputeShare
+	// Compute is the container's compute request. Nil when it has no compute keys.
+	Compute *GPUCompute
 }
 
 var (
@@ -147,22 +147,27 @@ func ParsePodGPUFractionRequest(pod *v1.Pod) (*PodGPUFractionRequest, error) {
 		return nil, err
 	}
 
-	nvFractionsData, err := ExtractNvFractionsData(pod)
+	// Unknown nvidia.com/container.<c> suffixes are skipped, not rejected: a scheduler older than a key must keep
+	// the pod's fraction. ValidateGPUFractionRequest rejects them at admission.
+	nvFractionsData, err := extractNvFractionsData(pod, true)
 	if err != nil {
 		return nil, err
 	}
-	// The compute share sits on top of whichever annotation carries the memory fraction.
-	compute := getGPUComputeShare(nvFractionsData)
 
+	// The compute sits on top of the memory fraction, so it is the compute of the container that holds it. Taking
+	// "the first container with compute" instead could pair one container's memory with another's compute.
 	if nvFractions := getNvFractionData(nvFractionsData); nvFractions != nil {
 		return &PodGPUFractionRequest{
 			Memory:       nvFractions.Request,
 			Limit:        nvFractions.Limit,
 			NumDevices:   numDevices,
 			FractionType: FractionTypeNvFractions,
-			Compute:      compute,
+			Compute:      nvFractions.Compute,
 		}, nil
 	}
+
+	// The legacy forms name no container in the annotations, and validation allows compute on only one.
+	compute := getGPUCompute(nvFractionsData)
 
 	if portion, found, err := parseGpuFractionalPortion(pod); found || err != nil {
 		if err != nil {
