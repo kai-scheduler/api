@@ -1,6 +1,0 @@
-kind: Fixed
-body: Read multi-device GPU groups from pod labels without requiring a single-device group label
-time: 2026-12-02T13:10:08.678268+08:00
-custom:
-    Author: gaoyk19
-    Issue: "46"

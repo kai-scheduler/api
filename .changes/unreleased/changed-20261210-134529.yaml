@@ -1,3 +1,0 @@
-kind: Changed
-body: |-
-  SchedulingShard enables the tainttoleration plugin by default
