@@ -5,6 +5,14 @@ All notable changes to api will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.4.0-rc2] - 2026-12-10
+
+### Changed
+- SchedulingShard enables the tainttoleration plugin by default
+
+### Fixed
+- Read multi-device GPU groups from pod labels without requiring a single-device group label [#46](https://github.com/kai-scheduler/api/issues/46) [gaoyk19](https://github.com/gaoyk19)
+
 ## [v0.4.0-rc1] - 2026-11-30
 
 ### Added
