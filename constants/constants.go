@@ -88,12 +88,17 @@ const (
 	NvFractionsMemoryLimitSuffix    = ".gpu-memory.limit"
 	NvFractionsVisibleDevicesSuffix = ".gpus.devices"
 	GpuComputeSharingModeSuffix     = ".gpu-compute.mode"
+	GpuComputeRequestSuffix         = ".gpu-compute.request"
+	GpuComputeLimitSuffix           = ".gpu-compute.limit"
+	GpuComputeShareableSuffix       = ".gpu-compute.shareable"
+	GpuComputeAppliedSuffix         = ".gpu-compute.applied"
 
 	KaiFractionContainerAnnotationPrefix = "kai.scheduler/container."
 	GpuMemoryPortionLimitSuffix          = ".gpu-memory.portion.limit"
 
 	// gpu-fractioning statuses
-	NvFractionNodeReadyConditionType = "gpu-fractioning.nvidia.com/Ready"
+	NvFractionNodeReadyConditionType        = "gpu-fractioning.nvidia.com/Ready"
+	NvFractionNodeComputeReadyConditionType = "gpu-fractioning.nvidia.com/ComputeReady"
 )
 
 // QueueValidatedVersions returns the list of queue versions that we validate with a webhook. This will be used by the

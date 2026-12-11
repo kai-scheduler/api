@@ -27,8 +27,14 @@ func ValidateGPUFractionRequest(pod *v1.Pod) error {
 		return err
 	}
 
+	if _, err := ExtractNvFractionsData(pod); err != nil {
+		return err
+	}
 	req, err := ParsePodGPUFractionRequest(pod)
 	if err != nil {
+		return err
+	}
+	if err := validateGPUCompute(pod, req); err != nil {
 		return err
 	}
 	if req == nil {

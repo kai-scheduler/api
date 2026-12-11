@@ -4,6 +4,7 @@
 package resources
 
 import (
+	"reflect"
 	"testing"
 
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -185,6 +186,50 @@ func TestParseNvFractionsAnnotationKey(t *testing.T) {
 			wantType:          nvFractionsComputeModeAnnotation,
 		},
 		{
+			name:              "compute request annotation",
+			annotationKey:     requestKey("main"),
+			wantContainerName: "main",
+			wantType:          nvFractionsComputeRequestAnnotation,
+		},
+		{
+			name:              "compute limit annotation",
+			annotationKey:     limitKey("main"),
+			wantContainerName: "main",
+			wantType:          nvFractionsComputeLimitAnnotation,
+		},
+		{
+			name:              "compute shareable annotation",
+			annotationKey:     shareableKey("main"),
+			wantContainerName: "main",
+			wantType:          nvFractionsComputeShareableAnnotation,
+		},
+		{
+			name:              "applied compute annotation",
+			annotationKey:     computeAppliedKey("main"),
+			wantContainerName: "main",
+			wantType:          nvFractionsComputeAppliedAnnotation,
+		},
+		{
+			name:              "compute annotation with an empty container name",
+			annotationKey:     requestKey(""),
+			wantErrContaining: "invalid NvFractions annotation key",
+		},
+		{
+			name:              "min-guaranteed from an earlier design draft is not a key",
+			annotationKey:     constants.NvFractionsAnnotationPrefix + "main.gpu-compute.min-guaranteed",
+			wantErrContaining: "invalid NvFractions annotation key",
+		},
+		{
+			name:              "fixed from an earlier design draft is not a key",
+			annotationKey:     constants.NvFractionsAnnotationPrefix + "main.gpu-compute.fixed",
+			wantErrContaining: "invalid NvFractions annotation key",
+		},
+		{
+			name:              "unknown gpu-compute suffix",
+			annotationKey:     constants.NvFractionsAnnotationPrefix + "main.gpu-compute.cap",
+			wantErrContaining: "invalid NvFractions annotation key",
+		},
+		{
 			name:              "invalid annotation",
 			annotationKey:     constants.NvFractionsAnnotationPrefix + "main",
 			wantErrContaining: "invalid NvFractions annotation key",
@@ -222,6 +267,9 @@ func assertNvFractionsData(
 		}
 		assertQuantityString(t, gotData.Request, quantityString(wantData.Request))
 		assertQuantityString(t, gotData.Limit, quantityString(wantData.Limit))
+		if !reflect.DeepEqual(gotData.Compute, wantData.Compute) {
+			t.Fatalf("Compute = %+v, want %+v", gotData.Compute, wantData.Compute)
+		}
 		if gotData.ComputeMode == nil && wantData.ComputeMode == nil {
 			continue
 		}

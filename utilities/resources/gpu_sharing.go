@@ -43,12 +43,15 @@ type PodGPUFractionRequest struct {
 	NumDevices int64
 
 	FractionType FractionType
+	// Compute is nil for a memory-only fraction.
+	Compute *GPUCompute
 }
 
 type NvFractionsContainerRequest struct {
 	Request     *resource.Quantity
 	Limit       *resource.Quantity
 	ComputeMode *schedulingv1alpha2.GPUComputeSharingMode
+	Compute     *GPUCompute
 }
 
 var (
@@ -140,18 +143,23 @@ func ParsePodGPUFractionRequest(pod *v1.Pod) (*PodGPUFractionRequest, error) {
 		return nil, err
 	}
 
-	nvFractions, err := getNvFractionData(pod)
+	// Unknown suffixes are skipped so an older scheduler keeps the pod's fraction; admission rejects them.
+	nvFractionsData, err := extractNvFractionsData(pod, true)
 	if err != nil {
 		return nil, err
 	}
-	if nvFractions != nil {
+
+	if nvFractions := getNvFractionData(nvFractionsData); nvFractions != nil {
 		return &PodGPUFractionRequest{
 			Memory:       nvFractions.Request,
 			Limit:        nvFractions.Limit,
 			NumDevices:   numDevices,
 			FractionType: FractionTypeNvFractions,
+			Compute:      nvFractions.Compute,
 		}, nil
 	}
+
+	compute := getGPUCompute(nvFractionsData)
 
 	if portion, found, err := parseGpuFractionalPortion(pod); found || err != nil {
 		if err != nil {
@@ -161,6 +169,7 @@ func ParsePodGPUFractionRequest(pod *v1.Pod) (*PodGPUFractionRequest, error) {
 			Portion:      portion,
 			NumDevices:   numDevices,
 			FractionType: FractionTypePortion,
+			Compute:      compute,
 		}, nil
 	}
 
@@ -172,6 +181,7 @@ func ParsePodGPUFractionRequest(pod *v1.Pod) (*PodGPUFractionRequest, error) {
 			Memory:       memory,
 			NumDevices:   numDevices,
 			FractionType: FractionTypeMemory,
+			Compute:      compute,
 		}, nil
 	}
 
