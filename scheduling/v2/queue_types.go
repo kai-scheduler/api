@@ -29,11 +29,22 @@ import (
 
 // QueueSpec defines the desired state of Queue
 type QueueSpec struct {
-	DisplayName string          `json:"displayName,omitempty"`
-	ParentQueue string          `json:"parentQueue,omitempty"`
-	Resources   *QueueResources `json:"resources,omitempty"`
+	// DisplayName is a human-readable name for the queue. When set, the scheduler uses it instead of metadata.name
+	// as the queue's name in logs and metrics.
+	// +optional
+	DisplayName string `json:"displayName,omitempty"`
+
+	// ParentQueue is the metadata.name of the parent Queue. When not set, this is a top-level queue. If the named
+	// queue does not exist, the scheduler ignores this queue and its children.
+	// +optional
+	ParentQueue string `json:"parentQueue,omitempty"`
+
+	// Resources sets the quota, limit and over-quota weight of the queue for GPU, CPU and memory. Each resource is
+	// configured and enforced on its own. The admission webhook rejects a Queue without it.
+	Resources *QueueResources `json:"resources,omitempty"`
+
 	// Priority of the queue. Over-quota resources will be divided first among queues with higher priority. Queues with
-	// higher priority will be considerd first for allocation, and last for reclaim. When not set, default is 100.
+	// higher priority will be considered first for allocation, and last for reclaim. When not set, default is 100.
 	// +optional
 	Priority *int `json:"priority,omitempty"`
 
