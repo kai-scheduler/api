@@ -74,6 +74,8 @@ func (f *sharedInformerFactory) ForResource(resource schema.GroupVersionResource
 		// Group=scheduling.run.ai, Version=v2alpha2
 	case v2alpha2.SchemeGroupVersion.WithResource("podgroups"):
 		return &genericInformer{resource: resource.GroupResource(), informer: f.Scheduling().V2alpha2().PodGroups().Informer()}, nil
+	case v2alpha2.SchemeGroupVersion.WithResource("reservations"):
+		return &genericInformer{resource: resource.GroupResource(), informer: f.Scheduling().V2alpha2().Reservations().Informer()}, nil
 
 	}
 

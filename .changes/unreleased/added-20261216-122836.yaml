@@ -1,0 +1,5 @@
+kind: Added
+body: |-
+  Reservation type (scheduling.run.ai/v2alpha2) with Hold and Plan modes, its generated clients and CRD, and an admission webhook for the first-version limits
+custom:
+  Author: "amitaekbote"

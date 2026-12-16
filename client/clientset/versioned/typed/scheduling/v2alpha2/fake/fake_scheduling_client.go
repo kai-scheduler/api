@@ -36,6 +36,10 @@ func (c *FakeSchedulingV2alpha2) PodGroups(namespace string) v2alpha2.PodGroupIn
 	return newFakePodGroups(c, namespace)
 }
 
+func (c *FakeSchedulingV2alpha2) Reservations(namespace string) v2alpha2.ReservationInterface {
+	return newFakeReservations(c, namespace)
+}
+
 // RESTClient returns a RESTClient that is used to communicate
 // with API server by this client implementation.
 func (c *FakeSchedulingV2alpha2) RESTClient() rest.Interface {

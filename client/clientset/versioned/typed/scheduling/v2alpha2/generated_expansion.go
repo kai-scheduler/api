@@ -23,3 +23,5 @@ SPDX-License-Identifier: Apache-2.0
 package v2alpha2
 
 type PodGroupExpansion interface{}
+
+type ReservationExpansion interface{}

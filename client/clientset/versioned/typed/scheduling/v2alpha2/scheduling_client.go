@@ -33,6 +33,7 @@ import (
 type SchedulingV2alpha2Interface interface {
 	RESTClient() rest.Interface
 	PodGroupsGetter
+	ReservationsGetter
 }
 
 // SchedulingV2alpha2Client is used to interact with features provided by the scheduling.run.ai group.
@@ -42,6 +43,10 @@ type SchedulingV2alpha2Client struct {
 
 func (c *SchedulingV2alpha2Client) PodGroups(namespace string) PodGroupInterface {
 	return newPodGroups(c, namespace)
+}
+
+func (c *SchedulingV2alpha2Client) Reservations(namespace string) ReservationInterface {
+	return newReservations(c, namespace)
 }
 
 // NewForConfig creates a new SchedulingV2alpha2Client for the given config.

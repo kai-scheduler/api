@@ -29,3 +29,11 @@ type PodGroupListerExpansion interface{}
 // PodGroupNamespaceListerExpansion allows custom methods to be added to
 // PodGroupNamespaceLister.
 type PodGroupNamespaceListerExpansion interface{}
+
+// ReservationListerExpansion allows custom methods to be added to
+// ReservationLister.
+type ReservationListerExpansion interface{}
+
+// ReservationNamespaceListerExpansion allows custom methods to be added to
+// ReservationNamespaceLister.
+type ReservationNamespaceListerExpansion interface{}

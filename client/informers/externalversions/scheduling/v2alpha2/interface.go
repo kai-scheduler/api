@@ -30,6 +30,8 @@ import (
 type Interface interface {
 	// PodGroups returns a PodGroupInformer.
 	PodGroups() PodGroupInformer
+	// Reservations returns a ReservationInformer.
+	Reservations() ReservationInformer
 }
 
 type version struct {
@@ -46,4 +48,9 @@ func New(f internalinterfaces.SharedInformerFactory, namespace string, tweakList
 // PodGroups returns a PodGroupInformer.
 func (v *version) PodGroups() PodGroupInformer {
 	return &podGroupInformer{factory: v.factory, namespace: v.namespace, tweakListOptions: v.tweakListOptions}
+}
+
+// Reservations returns a ReservationInformer.
+func (v *version) Reservations() ReservationInformer {
+	return &reservationInformer{factory: v.factory, namespace: v.namespace, tweakListOptions: v.tweakListOptions}
 }
