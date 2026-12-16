@@ -1,0 +1,6 @@
+kind: Changed
+body: |-
+  Queue spec fields displayName, parentQueue, resources, quota, limit and overQuotaWeight have descriptions in kubectl explain
+custom:
+  Author: "ranyodh"
+  Issue: "55"
