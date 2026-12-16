@@ -376,6 +376,9 @@ type SchedulingShardStatus struct {
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:scope=Cluster
+// +kubebuilder:printcolumn:name="Ready",type="string",JSONPath=".status.conditions[?(@.type==\"Ready\")].status"
+// +kubebuilder:printcolumn:name="Partition",type="string",JSONPath=".spec.partitionLabelValue"
+// +kubebuilder:printcolumn:name="Age",type="date",JSONPath=".metadata.creationTimestamp"
 
 // SchedulingShard is the Schema for the schedulingshards API
 type SchedulingShard struct {
