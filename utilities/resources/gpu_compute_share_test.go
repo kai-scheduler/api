@@ -38,10 +38,6 @@ func shareableKey(containerName string) string {
 	return computeKey(containerName, constants.GpuComputeShareableSuffix)
 }
 
-func computeAppliedKey(containerName string) string {
-	return computeKey(containerName, constants.GpuComputeAppliedSuffix)
-}
-
 // ann builds an annotation map from key, value pairs.
 func ann(keyValues ...string) map[string]string {
 	annotations := map[string]string{}
@@ -62,15 +58,13 @@ func annIn(mode schedulingv1alpha2.GPUComputeSharingMode, keyValues ...string) m
 
 func TestParseGPUComputeShare(t *testing.T) {
 	valid := map[string]int64{
-		"0.5":   500,
-		"0.50":  500,
-		"0.500": 500,
-		"0.29":  290, // 0.29 * 1000 is 289.99999999999997 as a float64
-		"0.57":  570, // 0.57 * 1000 is 569.9999999999999 as a float64
-		"0.001": 1,
-		"0.999": 999,
-		"0.125": 125,
-		"0.05":  50,
+		"0.5":  50,
+		"0.50": 50,
+		"0.29": 29, // 0.29 * 100 is 28.999999999999996 as a float64
+		"0.57": 57, // 0.57 * 100 is 56.99999999999999 as a float64
+		"0.01": 1,
+		"0.99": 99,
+		"0.05": 5,
 	}
 	for value, want := range valid {
 		t.Run(value, func(t *testing.T) {
@@ -81,7 +75,7 @@ func TestParseGPUComputeShare(t *testing.T) {
 	}
 
 	invalid := []string{
-		"0", "0.0", "0.000", "1", "1.0", "1.5", "0.1234", "abc", "", ".5", "0.",
+		"0", "0.0", "0.00", "1", "1.0", "1.5", "0.295", "0.500", "0.001", "abc", "", ".5", "0.",
 		"-0.5", "+0.5", " 0.5", "0.5 ", "5e-1", "0,5", "00.5", "0.+5", "0.-5", "NaN", "3",
 	}
 	for _, value := range invalid {
@@ -195,7 +189,7 @@ func TestExtractNvFractionsData_ComputeCombinations(t *testing.T) {
 			testCase{
 				name:        "time-slicing request is a fixed-point share" + suffix,
 				annotations: annIn(mode, request, "0.29"),
-				want:        &GPUCompute{Mode: timeSlicing, Request: 290},
+				want:        &GPUCompute{Mode: timeSlicing, Request: 29},
 			},
 			testCase{
 				name:        "time-slicing rejects a limit next to a request" + suffix,
@@ -232,7 +226,7 @@ func TestExtractNvFractionsData_ComputeKeys(t *testing.T) {
 	t.Run("a compute request on a container with no memory request", func(t *testing.T) {
 		got, err := ExtractNvFractionsData(podWithAnnotations(ann(requestKey("main"), "0.2")))
 		assert.NoError(t, err)
-		assert.Equal(t, &GPUCompute{Mode: timeSlicing, Request: 200}, got["main"].Compute)
+		assert.Equal(t, &GPUCompute{Mode: timeSlicing, Request: 20}, got["main"].Compute)
 		assert.Nil(t, got["main"].Request)
 	})
 
@@ -243,17 +237,15 @@ func TestExtractNvFractionsData_ComputeKeys(t *testing.T) {
 		)))
 		assert.NoError(t, err)
 		assert.Equal(t, &GPUCompute{Mode: smSharing, Request: 2}, got["a"].Compute)
-		assert.Equal(t, &GPUCompute{Mode: timeSlicing, Request: 400}, got["b"].Compute)
+		assert.Equal(t, &GPUCompute{Mode: timeSlicing, Request: 40}, got["b"].Compute)
 	})
 
-	t.Run("the applied and shareable annotations are accepted and ignored, whatever their value", func(t *testing.T) {
-		for _, key := range []string{computeAppliedKey("main"), shareableKey("main")} {
-			for _, value := range []string{"0.375", "false", "abc"} {
-				got, err := ExtractNvFractionsData(podWithAnnotations(ann(
-					CalcGpuFractionAnnotationForContainer("main"), "1Gi", key, value)))
-				assert.NoError(t, err)
-				assert.Nil(t, got["main"].Compute)
-			}
+	t.Run("the shareable annotation is accepted and ignored, whatever its value", func(t *testing.T) {
+		for _, value := range []string{"true", "false", "abc"} {
+			got, err := ExtractNvFractionsData(podWithAnnotations(ann(
+				CalcGpuFractionAnnotationForContainer("main"), "1Gi", shareableKey("main"), value)))
+			assert.NoError(t, err)
+			assert.Nil(t, got["main"].Compute)
 		}
 	})
 
@@ -271,8 +263,8 @@ func TestExtractNvFractionsData_ComputeKeys(t *testing.T) {
 
 func TestParsePodGPUFractionRequest_Compute(t *testing.T) {
 	smBurstable := &GPUCompute{Mode: smSharing, Request: 2, Limit: ptr.To(int64(4))}
-	timeSliced := func(milliShare int64) *GPUCompute {
-		return &GPUCompute{Mode: timeSlicing, Request: milliShare}
+	timeSliced := func(percent int64) *GPUCompute {
+		return &GPUCompute{Mode: timeSlicing, Request: percent}
 	}
 
 	tests := []struct {
@@ -308,14 +300,14 @@ func TestParsePodGPUFractionRequest_Compute(t *testing.T) {
 			annotations:      ann(constants.GpuFraction, "0.25", requestKey("trainer"), "0.5"),
 			wantFractionType: FractionTypePortion,
 			wantNumDevices:   1,
-			wantCompute:      timeSliced(500),
+			wantCompute:      timeSliced(50),
 		},
 		{
 			name:             "legacy gpu-memory",
 			annotations:      ann(constants.GpuMemory, "1024", requestKey("main"), "0.1"),
 			wantFractionType: FractionTypeMemory,
 			wantNumDevices:   1,
-			wantCompute:      timeSliced(100),
+			wantCompute:      timeSliced(10),
 		},
 		{
 			name: "the compute applies per device",
@@ -324,17 +316,17 @@ func TestParsePodGPUFractionRequest_Compute(t *testing.T) {
 				requestKey("trainer"), "0.8"),
 			wantFractionType: FractionTypePortion,
 			wantNumDevices:   2,
-			wantCompute:      timeSliced(800),
+			wantCompute:      timeSliced(80),
 		},
 		{
-			name:             "memory-only fraction is best-effort",
+			name:             "memory-only fraction has no compute",
 			annotations:      ann(constants.GpuFraction, "0.5"),
 			wantFractionType: FractionTypePortion,
 			wantNumDevices:   1,
 		},
 		{
-			name:             "the applied annotation is not a compute request",
-			annotations:      ann(CalcGpuFractionAnnotationForContainer("main"), "1Gi", computeAppliedKey("main"), "0.25"),
+			name:             "the shareable annotation is not a compute request",
+			annotations:      ann(CalcGpuFractionAnnotationForContainer("main"), "1Gi", shareableKey("main"), "true"),
 			wantFractionType: FractionTypeNvFractions,
 			wantNumDevices:   1,
 		},
@@ -380,7 +372,7 @@ func TestParsePodGPUFractionRequest_ComputeComesFromTheMemoryContainer(t *testin
 		for range 30 {
 			req, err := ParsePodGPUFractionRequest(pod)
 			assert.NoError(t, err)
-			assert.Equal(t, &GPUCompute{Mode: timeSlicing, Request: 200}, req.Compute)
+			assert.Equal(t, &GPUCompute{Mode: timeSlicing, Request: 20}, req.Compute)
 		}
 	})
 
@@ -463,13 +455,6 @@ func TestValidateGPUFractionRequest_Compute(t *testing.T) {
 			name:        "legacy gpu-memory with a request",
 			annotations: ann(constants.GpuMemory, "1024", requestKey("main"), "0.2"),
 			containers:  containers("main"),
-		},
-		{
-			name: "applied written next to the request",
-			annotations: ann(
-				CalcGpuFractionAnnotationForContainer("main"), "1Gi",
-				requestKey("main"), "0.3", computeAppliedKey("main"), "0.313"),
-			containers: containers("main"),
 		},
 		{
 			name:        "the compute key selects the fraction container for a legacy gpu-fraction",

@@ -24,7 +24,6 @@ const (
 	nvFractionsComputeRequestAnnotation
 	nvFractionsComputeLimitAnnotation
 	nvFractionsComputeShareableAnnotation
-	nvFractionsComputeAppliedAnnotation
 )
 
 var nvFractionsAnnotationSuffixes = []struct {
@@ -38,7 +37,6 @@ var nvFractionsAnnotationSuffixes = []struct {
 	{constants.GpuComputeRequestSuffix, nvFractionsComputeRequestAnnotation},
 	{constants.GpuComputeLimitSuffix, nvFractionsComputeLimitAnnotation},
 	{constants.GpuComputeShareableSuffix, nvFractionsComputeShareableAnnotation},
-	{constants.GpuComputeAppliedSuffix, nvFractionsComputeAppliedAnnotation},
 }
 
 func CalcGpuFractionAnnotationForContainer(containerName string) string {
@@ -85,8 +83,8 @@ func extractNvFractionsData(pod *v1.Pod, skipUnknownSuffixes bool) (map[string]N
 			continue
 		}
 		switch annotationType {
-		case nvFractionsDevicesAnnotation, nvFractionsComputeShareableAnnotation, nvFractionsComputeAppliedAnnotation:
-			// Written by the binder and gpu-fractioning, not part of the request.
+		case nvFractionsDevicesAnnotation, nvFractionsComputeShareableAnnotation:
+			// Written by the binder and admission, not part of the request.
 			continue
 		case nvFractionsRequestAnnotation:
 			gpuMemory, err := parseNvFractionsAnnotationValue(annotationKey, annotationValue)

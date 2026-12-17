@@ -204,10 +204,9 @@ func TestParseNvFractionsAnnotationKey(t *testing.T) {
 			wantType:          nvFractionsComputeShareableAnnotation,
 		},
 		{
-			name:              "applied compute annotation",
-			annotationKey:     computeAppliedKey("main"),
-			wantContainerName: "main",
-			wantType:          nvFractionsComputeAppliedAnnotation,
+			name:              "applied from an earlier design draft is not a key",
+			annotationKey:     constants.NvFractionsAnnotationPrefix + "main.gpu-compute.applied",
+			wantErrContaining: "invalid NvFractions annotation key",
 		},
 		{
 			name:              "compute annotation with an empty container name",

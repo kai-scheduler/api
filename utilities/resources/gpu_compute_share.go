@@ -14,9 +14,10 @@ import (
 	schedulingv1alpha2 "github.com/kai-scheduler/api/scheduling/v1alpha2"
 )
 
-// GPUComputeShareScale is the number of fixed-point units in one whole GPU of time-slicing compute. It must be a
-// power of ten: a share is read with as many decimals as the scale has zeros.
-const GPUComputeShareScale int64 = 1000
+// GPUComputeShareScale is the number of units in one whole GPU of time-slicing compute: whole percents, the unit MPS
+// weights servers in (--timeslice-pct). It must be a power of ten: a share is read with as many decimals as the scale
+// has zeros.
+const GPUComputeShareScale int64 = 100
 
 var gpuComputeShareDecimals = len(strconv.FormatInt(GPUComputeShareScale, 10)) - 1
 
@@ -26,7 +27,7 @@ type GPUCompute struct {
 	// Mode is the unit of Request and Limit: chunks under sm-sharing, 1/GPUComputeShareScale of a GPU under
 	// time-slicing. It defaults to time-slicing.
 	Mode schedulingv1alpha2.GPUComputeSharingMode
-	// Request is never zero. Under time-slicing 0.29 is 290.
+	// Request is never zero. Under time-slicing 0.29 is 29.
 	Request int64
 	// Limit is nil when there is no upper bound; it is always nil under time-slicing.
 	Limit *int64

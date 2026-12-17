@@ -91,7 +91,6 @@ const (
 	GpuComputeRequestSuffix         = ".gpu-compute.request"
 	GpuComputeLimitSuffix           = ".gpu-compute.limit"
 	GpuComputeShareableSuffix       = ".gpu-compute.shareable"
-	GpuComputeAppliedSuffix         = ".gpu-compute.applied"
 
 	KaiFractionContainerAnnotationPrefix = "kai.scheduler/container."
 	GpuMemoryPortionLimitSuffix          = ".gpu-memory.portion.limit"
