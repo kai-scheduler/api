@@ -1,5 +1,0 @@
-kind: Fixed
-body: |-
-  Count the GPU devices of an allocated DRA claim with AllocationMode All by its allocation, instead of as a single device
-custom:
-  Author: "YichenZhou113"

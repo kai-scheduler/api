@@ -1,0 +1,6 @@
+kind: Fixed
+body: |-
+  Count allocated DRA GPU claims with AllocationMode All by their allocated devices instead of as one device
+custom:
+  Author: "YichenZhou113"
+  Issue: "57"
