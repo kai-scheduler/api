@@ -5,6 +5,7 @@ package resources
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -100,7 +101,44 @@ var _ = Describe("DRA GPU Extraction", func() {
 				}
 
 				count := countGPUDevicesFromClaim(claim)
-				Expect(count).To(Equal(int64(1))) // Conservative estimate for "All" mode
+				Expect(count).To(Equal(int64(1))) // Placeholder until the claim is allocated
+			})
+
+			It("should count the allocated devices of an allocated AllocationModeAll request", func() {
+				claim := allocatedAllClaim("gpus", allocatedDevices("gpus", 8)...)
+
+				Expect(countGPUDevicesFromClaim(claim)).To(Equal(int64(8)))
+			})
+
+			It("should count only the devices allocated to each request of an allocated claim", func() {
+				claim := allocatedAllClaim("gpus", append(allocatedDevices("gpus", 4), allocatedDevices("one-gpu", 1)...)...)
+				claim.Spec.Devices.Requests = append(claim.Spec.Devices.Requests, resourceapi.DeviceRequest{
+					Name: "one-gpu",
+					Exactly: &resourceapi.ExactDeviceRequest{
+						DeviceClassName: constants.NvidiaGpuResource,
+						AllocationMode:  resourceapi.DeviceAllocationModeExactCount,
+						Count:           1,
+					},
+				})
+
+				Expect(countGPUDevicesFromClaim(claim)).To(Equal(int64(5)))
+			})
+
+			It("should not count an allocated admin access AllocationModeAll request", func() {
+				results := allocatedDevices("gpus", 3)
+				for i := range results {
+					results[i].AdminAccess = ptr.To(true)
+				}
+				claim := allocatedAllClaim("gpus", results...)
+				claim.Spec.Devices.Requests[0].Exactly.AdminAccess = ptr.To(true)
+
+				Expect(countGPUDevicesFromClaim(claim)).To(Equal(int64(0)))
+			})
+
+			It("should report the allocated devices of an AllocationModeAll claim in the per device class totals", func() {
+				claims := []*resourceapi.ResourceClaim{allocatedAllClaim("gpus", allocatedDevices("gpus", 8)...)}
+
+				Expect(ExtractDRAGPUResourcesFromClaims(claims)).To(Equal(map[string]int64{constants.NvidiaGpuResource: 8}))
 			})
 
 			It("should sum multiple GPU device requests", func() {
@@ -723,3 +761,41 @@ var _ = Describe("DRA GPU Extraction", func() {
 		})
 	})
 })
+
+// allocatedAllClaim returns a claim with one "All" GPU request named requestName, allocated with results.
+func allocatedAllClaim(requestName string, results ...resourceapi.DeviceRequestAllocationResult) *resourceapi.ResourceClaim {
+	return &resourceapi.ResourceClaim{
+		Spec: resourceapi.ResourceClaimSpec{
+			Devices: resourceapi.DeviceClaim{
+				Requests: []resourceapi.DeviceRequest{
+					{
+						Name: requestName,
+						Exactly: &resourceapi.ExactDeviceRequest{
+							DeviceClassName: constants.NvidiaGpuResource,
+							AllocationMode:  resourceapi.DeviceAllocationModeAll,
+						},
+					},
+				},
+			},
+		},
+		Status: resourceapi.ResourceClaimStatus{
+			Allocation: &resourceapi.AllocationResult{
+				Devices: resourceapi.DeviceAllocationResult{Results: results},
+			},
+		},
+	}
+}
+
+// allocatedDevices returns count allocation results for the named request.
+func allocatedDevices(requestName string, count int) []resourceapi.DeviceRequestAllocationResult {
+	results := make([]resourceapi.DeviceRequestAllocationResult, 0, count)
+	for i := range count {
+		results = append(results, resourceapi.DeviceRequestAllocationResult{
+			Request: requestName,
+			Driver:  constants.NvidiaGpuResource,
+			Pool:    "node-a",
+			Device:  fmt.Sprintf("%s-%d", requestName, i),
+		})
+	}
+	return results
+}
