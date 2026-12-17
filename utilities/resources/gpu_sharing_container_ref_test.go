@@ -37,6 +37,12 @@ func TestGetFractionContainerRef(t *testing.T) {
 			wantName:  "container-0",
 		},
 		{
+			name:        "no annotations and no containers - error, not a panic",
+			pod:         &v1.Pod{},
+			wantErr:     true,
+			errContains: "pod has no containers for fraction request",
+		},
+		{
 			name: "annotation points to first regular container",
 			pod: &v1.Pod{
 				ObjectMeta: metav1.ObjectMeta{

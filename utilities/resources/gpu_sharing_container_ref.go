@@ -28,12 +28,6 @@ type PodContainerRef struct {
 }
 
 func GetFractionContainerRef(pod *v1.Pod) (*PodContainerRef, error) {
-	defaultContainerRef := &PodContainerRef{
-		Container: &pod.Spec.Containers[defaultFractionContainer],
-		Index:     defaultFractionContainer,
-		Type:      RegularContainer,
-	}
-
 	name, found := pod.Annotations[constants.GpuFractionContainerName]
 	nvFractionsName, hasNvFractionsName, err := GetNvFractionsContainerName(pod.Annotations)
 	if err != nil {
@@ -47,7 +41,15 @@ func GetFractionContainerRef(pod *v1.Pod) (*PodContainerRef, error) {
 		return getContainerRefByName(pod, nvFractionsName)
 	}
 	if !found {
-		return defaultContainerRef, nil
+		// Admission can see a pod before the apiserver rejects an empty container list.
+		if len(pod.Spec.Containers) == 0 {
+			return nil, fmt.Errorf("pod has no containers for fraction request")
+		}
+		return &PodContainerRef{
+			Container: &pod.Spec.Containers[defaultFractionContainer],
+			Index:     defaultFractionContainer,
+			Type:      RegularContainer,
+		}, nil
 	}
 
 	return getContainerRefByName(pod, name)
