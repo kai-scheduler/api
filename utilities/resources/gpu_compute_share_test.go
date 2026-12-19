@@ -147,7 +147,7 @@ func TestExtractNvFractionsData_ComputeCombinations(t *testing.T) {
 			want:        &GPUCompute{Mode: smSharing, Request: 2, Limit: ptr.To(int64(4))},
 		},
 		{
-			name:        "sm-sharing shareable is the binder's and is not read",
+			name:        "sm-sharing shareable is set by admission and is not read",
 			annotations: annIn(smSharing, request, "2", limit, "4", shareableKey("main"), "false"),
 			want:        &GPUCompute{Mode: smSharing, Request: 2, Limit: ptr.To(int64(4))},
 		},
@@ -462,7 +462,7 @@ func TestValidateGPUFractionRequest_Compute(t *testing.T) {
 			containers:  containers("sidecar", "trainer"),
 		},
 		{
-			name: "a binder-written shareable is accepted",
+			name: "an admission-set shareable is accepted",
 			annotations: ann(
 				CalcGpuFractionAnnotationForContainer("main"), "1Gi",
 				requestKey("main"), "0.3", shareableKey("main"), "false"),
