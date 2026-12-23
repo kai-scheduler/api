@@ -66,8 +66,14 @@ spec:
                   An explicit 0s overrides inheritance and fallback.
                 type: string
               displayName:
+                description: |-
+                  DisplayName is a human-readable name for the queue. When set, the scheduler uses it instead of metadata.name
+                  as the queue's name in logs and metrics.
                 type: string
               parentQueue:
+                description: |-
+                  ParentQueue is the metadata.name of the parent Queue. When not set, this is a top-level queue. If the named
+                  queue does not exist, the scheduler ignores this queue and its children.
                 type: string
               preemptMinRuntime:
                 description: Minimum runtime of a job in queue before it can be preempted.
@@ -75,31 +81,58 @@ spec:
               priority:
                 description: |-
                   Priority of the queue. Over-quota resources will be divided first among queues with higher priority. Queues with
-                  higher priority will be considerd first for allocation, and last for reclaim. When not set, default is 100.
+                  higher priority will be considered first for allocation, and last for reclaim. When not set, default is 100.
                 type: integer
               reclaimMinRuntime:
                 description: Minimum runtime of a job in queue before it can be reclaimed.
                 type: string
               resources:
+                description: |-
+                  Resources sets the quota, limit and over-quota weight of the queue for GPU, CPU and memory. Each resource is
+                  configured and enforced on its own. The admission webhook rejects a Queue without it.
                 properties:
                   cpu:
                     description: CPU resources in millicpus. 1000 = 1 cpu
                     properties:
                       limit:
+                        description: |-
+                          Limit is the most of the resource the queue can use, quota included, in the same unit as quota. -1 means
+                          no limit. When not set or 0, the queue cannot use this resource at all, so set -1 for a resource that
+                          should not be capped.
                         type: number
                       overQuotaWeight:
+                        description: |-
+                          OverQuotaWeight is the weight of the queue when resources left after quotas are met are divided among
+                          sibling queues of the same priority. It has no unit: the share of a queue is proportional to its weight.
+                          When not set or 0, the queue gets no over-quota share.
                         type: number
                       quota:
+                        description: |-
+                          Quota is the amount of the resource guaranteed to the queue: GPUs for gpu, millicpus for cpu, megabytes for
+                          memory. -1 means unlimited. When not set or 0, nothing is guaranteed and the queue can get this resource
+                          only as over-quota.
                         type: number
                     type: object
                   gpu:
                     description: GPU resources in fractions. 0.7 = 70% of a gpu
                     properties:
                       limit:
+                        description: |-
+                          Limit is the most of the resource the queue can use, quota included, in the same unit as quota. -1 means
+                          no limit. When not set or 0, the queue cannot use this resource at all, so set -1 for a resource that
+                          should not be capped.
                         type: number
                       overQuotaWeight:
+                        description: |-
+                          OverQuotaWeight is the weight of the queue when resources left after quotas are met are divided among
+                          sibling queues of the same priority. It has no unit: the share of a queue is proportional to its weight.
+                          When not set or 0, the queue gets no over-quota share.
                         type: number
                       quota:
+                        description: |-
+                          Quota is the amount of the resource guaranteed to the queue: GPUs for gpu, millicpus for cpu, megabytes for
+                          memory. -1 means unlimited. When not set or 0, nothing is guaranteed and the queue can get this resource
+                          only as over-quota.
                         type: number
                     type: object
                   memory:
@@ -107,10 +140,22 @@ spec:
                       bytes
                     properties:
                       limit:
+                        description: |-
+                          Limit is the most of the resource the queue can use, quota included, in the same unit as quota. -1 means
+                          no limit. When not set or 0, the queue cannot use this resource at all, so set -1 for a resource that
+                          should not be capped.
                         type: number
                       overQuotaWeight:
+                        description: |-
+                          OverQuotaWeight is the weight of the queue when resources left after quotas are met are divided among
+                          sibling queues of the same priority. It has no unit: the share of a queue is proportional to its weight.
+                          When not set or 0, the queue gets no over-quota share.
                         type: number
                       quota:
+                        description: |-
+                          Quota is the amount of the resource guaranteed to the queue: GPUs for gpu, millicpus for cpu, megabytes for
+                          memory. -1 means unlimited. When not set or 0, nothing is guaranteed and the queue can get this resource
+                          only as over-quota.
                         type: number
                     type: object
                 type: object
