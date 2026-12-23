@@ -5,6 +5,11 @@ All notable changes to api will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.4.0] - 2026-12-23
+
+### Fixed
+- Default KAI container security context drops ALL and uses the RuntimeDefault seccomp profile, as Pod Security restricted requires [#41](https://github.com/kai-scheduler/api/issues/41) [Goguzgungor](https://github.com/Goguzgungor)
+
 ## [v0.4.0-rc2] - 2026-12-10
 
 ### Changed
