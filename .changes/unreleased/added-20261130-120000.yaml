@@ -1,0 +1,6 @@
+kind: Added
+body: |-
+  GPU compute fraction annotations with parsing and validation
+custom:
+  Author: "SiorMeir"
+  Issue: "43"
