@@ -109,10 +109,14 @@ func (g *GlobalConfig) SetDefaultWhereNeeded() {
 	g.SecurityContext.AllowPrivilegeEscalation = common.SetDefault(g.SecurityContext.AllowPrivilegeEscalation, ptr.To(false))
 	g.SecurityContext.RunAsNonRoot = common.SetDefault(g.SecurityContext.RunAsNonRoot, ptr.To(true))
 	g.SecurityContext.RunAsUser = common.SetDefault(g.SecurityContext.RunAsUser, ptr.To(int64(10000)))
+	// The Pod Security "restricted" profile requires a seccomp profile and a drop list that
+	// contains "ALL" in upper case; "all" passes the container runtime but not admission.
 	g.SecurityContext.Capabilities = common.SetDefault(g.SecurityContext.Capabilities, &v1.Capabilities{})
 	if len(g.SecurityContext.Capabilities.Drop) == 0 {
-		g.SecurityContext.Capabilities.Drop = []v1.Capability{"all"}
+		g.SecurityContext.Capabilities.Drop = []v1.Capability{"ALL"}
 	}
+	g.SecurityContext.SeccompProfile = common.SetDefault(g.SecurityContext.SeccompProfile,
+		&v1.SeccompProfile{Type: v1.SeccompProfileTypeRuntimeDefault})
 
 	if g.ImagePullSecrets == nil {
 		g.ImagePullSecrets = []string{}
