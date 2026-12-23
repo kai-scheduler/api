@@ -113,3 +113,14 @@ Apache 2.0 License. Copyright 2025 NVIDIA CORPORATION.
 
 Scheduling and Topology API changes land here first, then kai-scheduler bumps the dependency.
 See the [KAI Scheduler repository](https://github.com/kai-scheduler/KAI-Scheduler) for contribution guidelines.
+
+## Scheduling status apply contract
+
+Scheduling conditions are independently owned map entries keyed by nodePool.
+Apply only the current pool's condition and scheduler-owned schedulingState;
+exclude resourcesStatus and omit metadata.resourceVersion from normal applies.
+Use UID to distinguish recreated objects. Version preconditions may be used for
+one-time managedFields migration and legacy repair, not for publishing verdicts.
+SSA ownership does not atomically validate scheduling inputs; status remains
+eventually consistent. Consumers must
+use numeric TransitionID rather than list position to select the latest result.
