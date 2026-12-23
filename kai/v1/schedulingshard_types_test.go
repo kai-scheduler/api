@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"k8s.io/utils/ptr"
 )
 
@@ -15,6 +16,18 @@ func TestSchedulingShardDefaultsGoMemLimitRatio(t *testing.T) {
 	shard.SetDefaultsWhereNeeded()
 
 	assert.Equal(t, 0.9, *shard.GoMemLimitRatio)
+}
+
+func TestSchedulingShardDefaultsNodeAffinityAndTaintToleration(t *testing.T) {
+	shard := &SchedulingShardSpec{}
+	shard.SetDefaultsWhereNeeded()
+
+	for _, name := range []string{"nodeaffinity", "tainttoleration"} {
+		plugin, found := shard.Plugins[name]
+		require.True(t, found, "%s should be a default plugin", name)
+		assert.Equal(t, ptr.To(true), plugin.Enabled, name)
+		assert.Equal(t, ptr.To(1350), plugin.Priority, name)
+	}
 }
 
 func TestSchedulingShardConsolidationMinRuntime(t *testing.T) {
