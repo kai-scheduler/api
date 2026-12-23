@@ -175,8 +175,9 @@ func isGPUConsumingRequest(request resourceapi.DeviceRequest) bool {
 		!ptr.Deref(request.Exactly.AdminAccess, false)
 }
 
-// countGPUDevicesFromClaim counts GPU devices from a ResourceClaim.
-// Returns the total count of GPU devices requested by this claim.
+// countGPUDevicesFromClaim counts the GPU devices of a ResourceClaim: the requested count of
+// each ExactCount request, and for each "All" request the devices it was allocated, or 1 while
+// the claim is unallocated.
 //
 // Exactly.Count is user-controlled (the apiserver only enforces > 0), so counts
 // are summed with SaturatingAdd to keep a very large total from wrapping
@@ -198,10 +199,14 @@ func countGPUDevicesFromClaim(claim *resourceapi.ResourceClaim) int64 {
 				totalCount = commonmath.SaturatingAdd(totalCount, 1)
 			}
 		case resourceapi.DeviceAllocationModeAll:
-			// For "All" mode, we can't determine the exact count without allocation info.
-			// For bookkeeping purposes, we'll treat it as requesting 1 device.
-			// This is a conservative estimate for queue resource tracking.
-			totalCount = commonmath.SaturatingAdd(totalCount, 1)
+			// An "All" request gets every matching device on the node it is allocated on, so its
+			// size is only known once the claim is allocated. Until then, count it as 1 device.
+			if claim.Status.Allocation != nil {
+				totalCount = commonmath.SaturatingAdd(totalCount,
+					countAllocatedDevicesForRequest(claim.Status.Allocation, request.Name))
+			} else {
+				totalCount = commonmath.SaturatingAdd(totalCount, 1)
+			}
 		default:
 			// Unknown allocation mode, skip this request
 			continue
@@ -209,6 +214,17 @@ func countGPUDevicesFromClaim(claim *resourceapi.ResourceClaim) int64 {
 	}
 
 	return totalCount
+}
+
+// countAllocatedDevicesForRequest counts the devices an allocation assigned to the named request.
+func countAllocatedDevicesForRequest(allocation *resourceapi.AllocationResult, requestName string) int64 {
+	count := int64(0)
+	for _, result := range allocation.Devices.Results {
+		if result.Request == requestName {
+			count++
+		}
+	}
+	return count
 }
 
 var draConversionScheme = func() *runtime.Scheme {
