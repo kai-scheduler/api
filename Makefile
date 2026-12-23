@@ -38,7 +38,7 @@ lint: ## Format and vet.
 
 .PHONY: generate
 generate: controller-gen ## Generate DeepCopy method implementations.
-	$(CONTROLLER_GEN) object:headerFile="./hack/boilerplate.go.txt" paths="./scheduling/..." paths="./kai/..."
+	$(CONTROLLER_GEN) object:headerFile="./hack/boilerplate.go.txt" paths="./scheduling/..." paths="./kai/..." paths="./usagedb/..."
 
 .PHONY: manifests
 manifests: controller-gen ## Generate CustomResourceDefinition objects.
