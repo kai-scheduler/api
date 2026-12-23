@@ -1,6 +1,0 @@
-kind: Fixed
-body: |-
-  Default KAI container security context drops ALL and uses the RuntimeDefault seccomp profile, as Pod Security restricted requires
-custom:
-  Author: "Goguzgungor"
-  Issue: "41"
