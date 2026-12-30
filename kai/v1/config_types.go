@@ -40,6 +40,7 @@ const (
 	Available                  ConditionReason = "available"
 	Reconciled                 ConditionReason = "reconciled"
 	Reconciling                ConditionReason = "reconciling"
+	ReconcileFailed            ConditionReason = "reconcile_failed"
 	Ready                      ConditionReason = "ready"
 	NotReady                   ConditionReason = "not_ready"
 	DependenciesFulfilled      ConditionReason = "dependencies_fulfilled"

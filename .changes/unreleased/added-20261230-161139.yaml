@@ -1,0 +1,6 @@
+kind: Added
+body: |-
+  Add kai/v1 ConditionReason reconcile_failed for Config and SchedulingShard reconcile errors
+custom:
+  Author: "dttung2905"
+  Issue: "59"
