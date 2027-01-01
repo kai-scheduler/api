@@ -9317,8 +9317,9 @@ spec:
                           token file for authentication
                         type: string
                       enabled:
-                        description: Enabled defines whether ServiceMonitor resources
-                          should be created
+                        description: |-
+                          Enabled defines whether ServiceMonitor resources should be created
+                          Defaults to the value of prometheus.enabled if not specified
                         type: boolean
                       interval:
                         description: Interval defines the scrape interval for the
