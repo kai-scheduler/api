@@ -1,0 +1,6 @@
+kind: Fixed
+body: |-
+  Default prometheus.serviceMonitor.enabled to prometheus.enabled instead of true
+custom:
+  Author: "Goguzgungor"
+  Issue: "61"

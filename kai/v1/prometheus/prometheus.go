@@ -92,6 +92,8 @@ func (p *Prometheus) SetDefaultsWhereNeeded() {
 	p.ExternalPrometheusHealthProbe = common.SetDefault(p.ExternalPrometheusHealthProbe, &ExternalPrometheusHealthProbe{})
 	p.ExternalPrometheusHealthProbe.SetDefaultsWhereNeeded()
 	p.ServiceMonitor = common.SetDefault(p.ServiceMonitor, &ServiceMonitor{})
+	// The operator creates ServiceMonitors only when prometheus is enabled, so the default follows it.
+	p.ServiceMonitor.Enabled = common.SetDefault(p.ServiceMonitor.Enabled, ptr.To(*p.Enabled))
 	p.ServiceMonitor.SetDefaultsWhereNeeded()
 	p.AccountingLabelKey = common.SetDefault(p.AccountingLabelKey, ptr.To(constants.DefaultAccountingLabelKey))
 	p.AccountingLabelValue = common.SetDefault(p.AccountingLabelValue, ptr.To(constants.DefaultAccountingLabelValue))
@@ -100,6 +102,7 @@ func (p *Prometheus) SetDefaultsWhereNeeded() {
 // ServiceMonitor defines ServiceMonitor configuration for KAI services
 type ServiceMonitor struct {
 	// Enabled defines whether ServiceMonitor resources should be created
+	// Defaults to the value of prometheus.enabled if not specified
 	// +kubebuilder:validation:Optional
 	Enabled *bool `json:"enabled,omitempty"`
 
@@ -120,7 +123,6 @@ func (s *ServiceMonitor) SetDefaultsWhereNeeded() {
 	if s == nil {
 		return
 	}
-	s.Enabled = common.SetDefault(s.Enabled, ptr.To(true))
 	s.Interval = common.SetDefault(s.Interval, ptr.To("30s"))
 	s.ScrapeTimeout = common.SetDefault(s.ScrapeTimeout, ptr.To("10s"))
 	s.BearerTokenFile = common.SetDefault(s.BearerTokenFile, ptr.To("/var/run/secrets/kubernetes.io/serviceaccount/token"))
